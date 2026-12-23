@@ -1,6 +1,10 @@
-# AEGIS AI — SIH 2026 Prototype
+# AEGIS — Local-First Agentic AI Workbench
 
-Sovereign On-Premise Agentic AI Workbench for confidential industrial work.
+A modular Python prototype originated for SIH 2026. It separates an AI model’s reasoning from the deterministic controller that governs tool execution, workflow transitions, retries and approval gates.
+
+**Status:** Ongoing MVP, not an enterprise-ready or security-certified product. The implemented vertical slices are spreadsheet computation and text-readable PDF approval-note generation.
+
+**Start here:** [Execution Controller](../aegis/orchestration/controller.py) · [Workflow definitions](../aegis/orchestration/workflows.py) · [Capability Broker](../aegis/broker) · [Docker runner](../aegis/capabilities/run_code.py) · [PDF extraction](../aegis/capabilities/extract_document.py) · [Tests](../tests).
 
 ## What this project proves
 
@@ -15,7 +19,7 @@ The prototype demonstrates a local agentic workbench that can:
 7. recover from bounded execution failures;
 8. verify outputs;
 9. generate real deliverables;
-10. keep the workflow local and auditable.
+10. record execution events and support a local model-provider path.
 
 The core design principle is:
 
@@ -35,14 +39,12 @@ The temporary API path is only for candidate-model evaluation when Colab/local s
 
 ## Demonstration workflows
 
-### 1. Scanned inspection report → approval note
+### 1. Text-readable inspection report → approval note
 
 ```text
-Scanned PDF
-→ PyMuPDF
-→ Tesseract OCR
+Text-readable PDF
+→ PyMuPDF text extraction
 → Agent interpretation
-→ Optional local knowledge retrieval
 → Approval-note drafting
 → python-docx
 → Verification
@@ -69,7 +71,7 @@ User request + Excel
 → Deliverable
 ```
 
-### 3. Multimodal analysis
+### 3. Multimodal analysis (planned)
 
 ```text
 Image
@@ -78,6 +80,8 @@ Image
 → Agent interpretation
 → Result
 ```
+
+The image/VLM workflow is an architecture goal, not a demonstrated MVP feature. Scanned-PDF OCR and local knowledge retrieval are also planned.
 
 ## Architecture
 
@@ -93,7 +97,7 @@ Execution Controller
 Capability Broker
  ├── Model Plane
  ├── Tool Plane
- └── Knowledge Plane
+ └── Knowledge Plane (planned)
  ↓
 Observation
  ↓
@@ -138,7 +142,7 @@ Example:
 ```text
 general reasoning → Agent Model
 code generation   → Coding Model
-visual reasoning  → Vision Model
+visual reasoning  → Vision Model (planned)
 ```
 
 ## Prototype stack
@@ -147,7 +151,7 @@ visual reasoning  → Vision Model
 |---|---|
 | UI | Gradio |
 | Backend | Python |
-| Agent | Qwen3-8B, non-thinking |
+| Agent | Configurable model provider; Qwen3-8B was a design candidate |
 | Orchestration | Custom lightweight loop |
 | Controller | Custom deterministic state machine |
 | Broker | Python |
@@ -155,27 +159,27 @@ visual reasoning  → Vision Model
 | Model interface | Provider-neutral `ModelProvider` |
 | Local serving | Ollama / local OpenAI-compatible endpoint |
 | Temporary testing | Generic API provider, synthetic/sanitized data only |
-| OCR | Tesseract |
+| Scanned PDF OCR | Planned (not implemented) |
 | PDF | PyMuPDF |
 | Spreadsheet | openpyxl |
 | Word | python-docx |
-| PPT | python-pptx |
+| PPT | Planned / not demonstrated |
 | Sandbox | Docker `--network none` |
 | Sessions | SQLite |
-| Audit | JSONL / SQLite |
+| Audit | Execution events and local audit records |
 
 ## Repository rules
 
-`ARCHITECTURE.md`
+[ARCHITECTURE.md](ARCHITECTURE.md)
 - Stable system and implementation decisions.
 - Read before changing architecture or implementation.
 
-`DEV_LOG.md`
+[DEV_LOG.md](DEV_LOG.md)
 - Living implementation state.
 - Read before every implementation task.
 - Update after every meaningful task.
 
-`requirements.txt`
+[requirements.txt](../requirements.txt)
 - Prototype Python dependencies.
 
 ## Development model
@@ -212,8 +216,8 @@ Phase 0  Foundation + provider interfaces
 → Phase 4  Mocks + tests
 → Phase 5  Real Agent
 → Phase 6  Computation vertical slice
-→ Phase 7  Scanned-document vertical slice
-→ Phase 8  Multimodal vertical slice
+→ Phase 7  Document vertical slice (text PDF; scanned OCR planned)
+→ Phase 8  Multimodal vertical slice (planned)
 → Phase 9  Sessions + UI
 → Phase 10 Audit + sovereignty evidence
 → Phase 11 Hardening + demo fixtures
@@ -225,7 +229,23 @@ The computation workflow is the first major end-to-end vertical slice because it
 
 ## Running
 
-The exact setup commands will be added as the implementation stabilizes.
+From the repository root, Python 3.10+ is required. Use a virtual environment, install the dependencies and run the automated tests first.
+
+```bash
+python -m venv .venv
+# Activate the virtual environment for your OS
+python -m pip install -r requirements.txt
+python -m pip install -e .
+python -m pytest -m "not manual"
+```
+
+For Docker-backed computation, build the sandbox image before running the workflow:
+
+```bash
+docker build -f Dockerfile.sandbox -t aegis-sandbox:latest .
+```
+
+Live model integration additionally requires a configured provider endpoint. See [config](../config), [scripts](../scripts) and [development log](DEV_LOG.md) for implementation-specific instructions. The Docker runner disables container networking and applies resource limits; that does not establish whole-system network isolation or a production security boundary.
 
 The intended environments are:
 
@@ -235,7 +255,7 @@ The intended environments are:
 
 ## Scope discipline
 
-This is a prototype.
+This is a prototype. Persistent workflow checkpoints and crash-safe resumption, scanned-document OCR, retrieval, additional isolation hardening and UI polish remain roadmap items. Use synthetic or sanitized data with development/testing APIs.
 
 Do not add production infrastructure such as Kubernetes, enterprise identity, Qdrant, LangGraph, OPA, Langfuse, gVisor, Firecracker, or production model-serving infrastructure unless a specific later task requires it.
 
